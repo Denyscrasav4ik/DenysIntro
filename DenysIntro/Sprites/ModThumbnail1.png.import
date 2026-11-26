@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2l0qg37b01js"
-path="res://.godot/imported/ModThumbnail.png-f2147bca5de606ba251ea2299b766d50.ctex"
+path="res://.godot/imported/ModThumbnail1.png-1f511c968f51a4721b7d67c41b47b01a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Sprites/ModThumbnail.png"
-dest_files=["res://.godot/imported/ModThumbnail.png-f2147bca5de606ba251ea2299b766d50.ctex"]
+source_file="res://Sprites/ModThumbnail1.png"
+dest_files=["res://.godot/imported/ModThumbnail1.png-1f511c968f51a4721b7d67c41b47b01a.ctex"]
 
 [params]
 

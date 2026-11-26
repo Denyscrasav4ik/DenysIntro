@@ -3,51 +3,13 @@ using System.Collections.Generic;
 
 public partial class OutroAnimator : Node
 {
-    [Export]
-    public Godot.Collections.Array<Sprite2D> LogoSprites { get; set; } = new Godot.Collections.Array<Sprite2D>();
-
-    [Export]
-    public AudioStreamPlayer AudioPlayer { get; set; }
-
-    [Export]
-    public CanvasItem FlashOverlay { get; set; }
-
-    [Export]
-    public Control MusicLabel { get; set; }
-
-    [Export]
-    public Sprite2D VideoBg1 { get; set; }
-
-    [Export]
-    public Sprite2D VideoBg2 { get; set; }
-
-    [Export]
-    public Sprite2D LogoBgCircle { get; set; }
-
-    [Export]
-    public float OffscreenDistance { get; set; } = 1500f;
-
-    [Export]
-    public float PeakDbThreshold { get; set; } = -1.1f;
-
-    [Export]
-    public float FlashDelay { get; set; } = 3.69f;
-
-    private class TransformData
-    {
-        public Vector2 Position;
-        public float Rotation;
-        public Vector2 Scale;
-        public Color Modulate;
-        public float Skew;
-    }
-
-    private class ImpactOffsetData
-    {
-        public Vector2 Scale { get; set; } = Vector2.One;
-        public float Rotation { get; set; } = 0f;
-        public Color ModulateMultiplier { get; set; } = new Color(1f, 1f, 1f, 1f);
-    }
+    [Export] public Godot.Collections.Array<Sprite2D> LogoSprites { get; set; } = new Godot.Collections.Array<Sprite2D>();
+    [Export] public AudioStreamPlayer AudioPlayer { get; set; }
+    [Export] public CanvasItem FlashOverlay { get; set; }
+    [Export] public Control MusicLabel { get; set; }
+    [Export] public Sprite2D VideoBg1 { get; set; }
+    [Export] public Sprite2D VideoBg2 { get; set; }
+    [Export] public Sprite2D LogoBgCircle { get; set; }
 
     private Dictionary<Sprite2D, TransformData> _originalTransforms = new();
     private Dictionary<Sprite2D, TransformData> _baseTransforms = new();
@@ -70,6 +32,10 @@ public partial class OutroAnimator : Node
     private int _audioBusIndex = 0;
     private bool _hasFlashed = false;
     private bool _isFadingOut = false;
+
+    public const float OffscreenDistance = 1500f;
+    public const float PeakDbThreshold = -1.1f;
+    public const float FlashDelay = 3.69f;
 
     public override void _Ready()
     {

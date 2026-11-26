@@ -3,57 +3,17 @@ using System.Collections.Generic;
 
 public partial class IntroAnimator : Node
 {
-    [Export]
-    public Godot.Collections.Array<Sprite2D> LogoSprites { get; set; } = new Godot.Collections.Array<Sprite2D>();
-
-    [Export]
-    public AudioStreamPlayer AudioPlayer { get; set; }
-
-    [Export]
-    public CanvasItem FlashOverlay { get; set; }
-
-    [Export]
-    public Control MusicLabel { get; set; }
-
-    [Export]
-    public Control DayLabel { get; set; }
-
-    [Export]
-    public Control TitleLabel { get; set; }
-
-    [Export]
-    public Control VersionLabel { get; set; }
-
-    [Export]
-    public Texture2D Thumbnail { get; set; }
-
-    [Export]
-    public CanvasItem VolumetricLightOverlay { get; set; }
-
-    [Export]
-    public float OffscreenDistance { get; set; } = 1500f;
-
-    [Export]
-    public float PeakDbThreshold { get; set; } = -1.1f;
-
-    [Export]
-    public float FlashDelay { get; set; } = 3.69f;
-
-    private class TransformData
-    {
-        public Vector2 Position;
-        public float Rotation;
-        public Vector2 Scale;
-        public Color Modulate;
-        public float Skew;
-    }
-
-    private class ImpactOffsetData
-    {
-        public Vector2 Scale { get; set; } = Vector2.One;
-        public float Rotation { get; set; } = 0f;
-        public Color ModulateMultiplier { get; set; } = new Color(1f, 1f, 1f, 1f);
-    }
+    [Export] public Godot.Collections.Array<Sprite2D> LogoSprites { get; set; } = new Godot.Collections.Array<Sprite2D>();
+    [Export] public Godot.Collections.Array<Texture2D> ModThumbnails { get; set; } = new Godot.Collections.Array<Texture2D>();
+    [Export] public Godot.Collections.Array<string> ModNames { get; set; } = new Godot.Collections.Array<string>();
+    [Export] public Godot.Collections.Array<string> ModVersions { get; set; } = new Godot.Collections.Array<string>();
+    [Export] public AudioStreamPlayer AudioPlayer { get; set; }
+    [Export] public CanvasItem FlashOverlay { get; set; }
+    [Export] public Control MusicLabel { get; set; }
+    [Export] public Control DayLabel { get; set; }
+    [Export] public Control TitleLabel { get; set; }
+    [Export] public Control VersionLabel { get; set; }
+    [Export] public CanvasItem VolumetricLightOverlay { get; set; }
 
     private Dictionary<Sprite2D, TransformData> _originalTransforms = new();
     private Dictionary<Sprite2D, TransformData> _baseTransforms = new();
@@ -88,6 +48,15 @@ public partial class IntroAnimator : Node
     private int _audioBusIndex = 0;
     private bool _hasFlashed = false;
     private bool _isFadingOut = false;
+
+    private float _slideshowElapsed = 0f;
+    private int _currentModIndex = 0;
+    private float _timePerMod = 2.0f;
+    private Sprite2D _activeBgSprite = null;
+
+    public const float OffscreenDistance = 1500f;
+    public const float PeakDbThreshold = -1.1f;
+    public const float FlashDelay = 3.69f;
 
     public override void _Ready()
     {
@@ -217,7 +186,71 @@ public partial class IntroAnimator : Node
             }
         }
 
+        if (ModThumbnails.Count > 0)
+        {
+            _slideshowElapsed += (float)delta;
+            int targetIndex = Mathf.FloorToInt(_slideshowElapsed / _timePerMod);
+
+            if (targetIndex >= ModThumbnails.Count)
+            {
+                targetIndex = ModThumbnails.Count - 1;
+            }
+
+            if (targetIndex != _currentModIndex && targetIndex < ModThumbnails.Count)
+            {
+                _currentModIndex = targetIndex;
+                UpdateSlideshowSpriteAndLabels(_currentModIndex);
+            }
+        }
+
         ApplyCombinedTransforms();
+    }
+
+    private void UpdateSlideshowSpriteAndLabels(int index)
+    {
+        if (index >= 0 && index < ModThumbnails.Count)
+        {
+            if (_activeBgSprite != null && GodotObject.IsInstanceValid(_activeBgSprite))
+            {
+                Texture2D texture = ModThumbnails[index];
+
+                if (texture != null)
+                {
+                    _activeBgSprite.Texture = texture;
+                    ResizeThumbnail(_activeBgSprite, texture);
+                }
+            }
+        }
+
+        if (index >= 0 && index < ModNames.Count)
+        {
+            SetLabelText(TitleLabel, ModNames[index]);
+        }
+
+        if (index >= 0 && index < ModVersions.Count)
+        {
+            SetLabelText(VersionLabel, ModVersions[index]);
+        }
+    }
+
+    private void SetLabelText(Control control, string text)
+    {
+        if (control == null) return;
+        if (control is Label label)
+        {
+            label.Text = text;
+        }
+        else
+        {
+            foreach (Node child in control.GetChildren())
+            {
+                if (child is Label childLabel)
+                {
+                    childLabel.Text = text;
+                    break;
+                }
+            }
+        }
     }
 
     private void TriggerFadeOut()
@@ -440,10 +473,12 @@ public partial class IntroAnimator : Node
             Vector2 screenCenter = viewportSize / 2f;
 
             Vector2 targetScale = baseTr0.Scale;
-            if (sprite0.Texture != null && Thumbnail != null)
+            Texture2D initialTexture = ModThumbnails.Count > 0 ? ModThumbnails[0] : null;
+
+            if (sprite0.Texture != null && initialTexture != null)
             {
                 Vector2 texSize = sprite0.Texture.GetSize();
-                Vector2 thumbSize = Thumbnail.GetSize();
+                Vector2 thumbSize = initialTexture.GetSize();
 
                 float aspectRatio = thumbSize.X / thumbSize.Y;
                 float targetHeight = 720f;
@@ -620,16 +655,16 @@ public partial class IntroAnimator : Node
             var baseTr0 = _baseTransforms[sprite0];
 
             Sprite2D bgSprite = new Sprite2D();
-            bgSprite.Texture = Thumbnail;
+            Texture2D initialTex = ModThumbnails.Count > 0 ? ModThumbnails[0] : null;
+            bgSprite.Texture = initialTex;
             bgSprite.Material = sprite0.Material;
             bgSprite.Position = baseTr0.Position;
             bgSprite.Rotation = baseTr0.Rotation;
 
-            Vector2 thumbSize = Thumbnail.GetSize();
-            float aspectRatio = thumbSize.X / thumbSize.Y;
-            float targetHeight = 720f;
-            float targetWidth = targetHeight * aspectRatio;
-            bgSprite.Scale = new Vector2(targetWidth / thumbSize.X, targetHeight / thumbSize.Y);
+            if (initialTex != null)
+            {
+                ResizeThumbnail(bgSprite, initialTex);
+            }
 
             Color bgStartColor = baseTr0.Modulate;
             bgStartColor.A = 0f;
@@ -640,9 +675,26 @@ public partial class IntroAnimator : Node
             parent.AddChild(bgSprite);
             parent.MoveChild(bgSprite, sprite0Index);
 
+            _activeBgSprite = bgSprite;
+
             Tween bgFadeTween = CreateTween();
             bgFadeTween.TweenProperty(bgSprite, "modulate:a", baseTr0.Modulate.A, 0.5f)
                        .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Quad);
+
+            if (ModThumbnails.Count > 0)
+            {
+                _currentModIndex = 0;
+                UpdateSlideshowSpriteAndLabels(0);
+
+                float streamLength = AudioPlayer.Stream != null ? (float)AudioPlayer.Stream.GetLength() : 10.0f;
+                float currentPos = AudioPlayer.GetPlaybackPosition();
+                float fadeStartTime = streamLength - 1.0f;
+                float timeAvailable = fadeStartTime - currentPos;
+                if (timeAvailable < 1.0f) timeAvailable = 5.0f;
+
+                _timePerMod = timeAvailable / ModThumbnails.Count;
+                _slideshowElapsed = 0f;
+            }
 
             Vector2 targetOutPos = baseTr0.Position;
             int direction = _rng.RandiRange(0, 3);
@@ -672,35 +724,25 @@ public partial class IntroAnimator : Node
         }
     }
 
-    private void ApplyVersionLabelProperties(Label targetLabel, int fontSize)
+    private void ResizeThumbnail(Sprite2D sprite, Texture2D texture)
     {
-        if (VersionLabel is Label vLabel)
-        {
-            targetLabel.Theme = vLabel.Theme;
+        if (sprite == null || texture == null)
+            return;
 
-            if (vLabel.LabelSettings != null)
-            {
-                targetLabel.LabelSettings = (LabelSettings)vLabel.LabelSettings.Duplicate();
-                targetLabel.LabelSettings.FontSize = fontSize;
-            }
-            else
-            {
-                targetLabel.AddThemeFontSizeOverride("font_size", fontSize);
+        Vector2 textureSize = texture.GetSize();
 
-                if (vLabel.HasThemeFontOverride("font"))
-                {
-                    targetLabel.AddThemeFontOverride("font", vLabel.GetThemeFont("font"));
-                }
-                if (vLabel.HasThemeColorOverride("font_color"))
-                {
-                    targetLabel.AddThemeColorOverride("font_color", vLabel.GetThemeColor("font_color"));
-                }
-            }
-        }
-        else
-        {
-            targetLabel.AddThemeFontSizeOverride("font_size", fontSize);
-        }
+        if (textureSize.X <= 0 || textureSize.Y <= 0)
+            return;
+
+        const float targetHeight = 720f;
+
+        float aspectRatio = textureSize.X / textureSize.Y;
+        float targetWidth = targetHeight * aspectRatio;
+
+        sprite.Scale = new Vector2(
+            targetWidth / textureSize.X,
+            targetHeight / textureSize.Y
+        );
     }
 
     private void OnAudioFinished()
